@@ -1,0 +1,19 @@
+{
+	"languageserver": {
+		"coc-clangd": {
+			"command": "clangd.exe",
+			"args": ["--background-index"],
+			"filetypes": ["c", "cpp", "objc", "objcpp"]
+		},
+		"odin": {
+			"command": "ols",
+			"filetypes": ["odin"],
+			"rootPatterns": ["ols.json"]
+		}
+	},
+	"godot.enable": true,
+	"godot.host": "127.0.0.1",
+	"godot.port": 6005,
+	"suggest.noselect": true,
+	"suggest.enablePreview" : true
+}
