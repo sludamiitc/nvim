@@ -69,7 +69,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
 
 vim.diagnostic.config({
   virtual_text = true,
-  signs = true,
+  signs = false,
   underline = true,
   update_in_insert = false,
 })
