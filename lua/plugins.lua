@@ -201,6 +201,107 @@ return {
                   return filter.search ~= ""
                 end,
               })
+
+              -- 三处行为覆盖。键位必须绑「动作名」而不是函数：
+              -- 键值写成函数时 snacks 传给它的第一个参数不是 picker 对象，
+              -- 里面调 picker:current() 会报 attempt to call method 'current' (a nil value)。
+              -- 绑字符串则走 M.resolve -> config.action(picker, name) -> opts.actions[name]，
+              -- 回调签名稳定为 (picker, item, action)。
+              local ExplorerActions = require("snacks.explorer.actions")
+              local Tree = require("snacks.explorer.tree")
+              resolved.actions = resolved.actions or {}
+
+              -- 进入目录 = 换根 + 清空过滤 + 强制重跑 finder。
+              -- 关键是这里要真的 chdir：picker:set_cwd() 只改 picker 自己的 cwd，
+              -- 而 Snacks.explorer() 每次打开都用 vim.fn.getcwd(0) 当起点，
+              -- 不切 nvim 的 cwd 的话，关掉再开就又回到原来的根（你看到的 ~）。
+              local function same_dir(a, b)
+                if not a or not b then
+                  return false
+                end
+                return vim.fs.normalize(a) == vim.fs.normalize(b)
+              end
+
+              local function enter_dir(picker, dir)
+                if not dir or dir == "" then
+                  return
+                end
+                picker.input:set("", "")
+                picker.list.win:focus()
+                if same_dir(vim.fn.getcwd(), dir) then
+                  picker:set_cwd(dir)
+                  picker:find({ refresh = true })
+                else
+                  -- 只 chdir，别再自己调 find()。
+                  -- explorer 自己在 list 窗口监听了 DirChanged（source/explorer.lua:84）：
+                  --   on("DirChanged", function() p:set_cwd(...); p:find() end)
+                  -- 我们再调一次就是两个 fd 任务并发，结果互相追加，
+                  -- 列表里每条出现两次（AppData 显示两遍、搜索 nvim 出 6 条重复就是这个）。
+                  vim.fn.chdir(dir)
+                end
+              end
+
+              -- <BS> 上跳也跟着 chdir，跟 . 保持同一套语义
+              resolved.actions.explorer_up = function(picker)
+                enter_dir(picker, vim.fs.dirname(picker:cwd()))
+              end
+
+              -- . = 进入光标项：目录就进它本身，文件就进它所在的目录
+              resolved.actions.explorer_enter = function(picker, item)
+                item = item or picker:current()
+                if not item then
+                  return
+                end
+                enter_dir(picker, item.dir and item.file or vim.fs.dirname(item.file))
+              end
+
+              -- Z = 先清过滤再全折叠，免得过滤态下关完又被过滤结果重排
+              resolved.actions.explorer_collapse_all = function(picker)
+                picker.input:set("", "")
+                Tree:close_all(picker:cwd())
+                picker:find({ refresh = true })
+              end
+
+              -- <CR> / l：搜索态下「回到常规树 + 光标落到选中项」，不自动展开；
+              -- 常规态保持插件原行为（目录展开/折叠，文件打开）。
+              -- 先 close_all 是为了干掉上次浏览残留的展开状态——
+              -- 插件自带的 update() 会把这些目录原样恢复，看着就像「冒出一堆无关文件夹」。
+              resolved.actions.confirm = function(picker, item, action)
+                if not item then
+                  return
+                end
+                if not picker.input.filter:is_empty() then
+                  picker.input:set("", "")
+                  -- 必须手动把焦点挪回列表：插件原本靠 M.update() 里那句
+                  --   if filter.meta.searching then ... picker.list.win:focus() end
+                  -- 但我们换掉了 transform，meta.searching 永远是 nil，那句不会执行。
+                  -- 焦点留在输入框的话，. / l / Z 全都不响应（那些键绑在列表窗口上）。
+                  picker.list.win:focus()
+                  Tree:close_all(picker:cwd())
+                  ExplorerActions.update(picker, { target = item.file, refresh = true })
+                  return
+                end
+                return ExplorerActions.actions.confirm(picker, item, action)
+              end
+
+              resolved.win = resolved.win or {}
+              resolved.win.list = resolved.win.list or {}
+              resolved.win.list.keys = resolved.win.list.keys or {}
+              resolved.win.list.keys["."] = "explorer_enter"
+              resolved.win.list.keys["Z"] = "explorer_collapse_all"
+
+              -- 输入框里的 <Esc>：有过滤词就清掉并把焦点还给列表，
+              -- 没过滤词才关窗。插件默认只在原地清词，人还困在输入框里。
+              resolved.actions.explorer_exit_search = function(picker)
+                if picker.input.filter:is_empty() then
+                  return picker:close()
+                end
+                picker.input:set("", "")
+                picker.list.win:focus()
+              end
+              resolved.win.input = resolved.win.input or {}
+              resolved.win.input.keys = resolved.win.input.keys or {}
+              resolved.win.input.keys["<Esc>"] = "explorer_exit_search"
               return resolved
             end,
           },

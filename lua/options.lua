@@ -67,7 +67,7 @@ if vim.g.neovide then
   --    选项对所有字体统一生效，所以 :h17 只能写一次、放在最后。
   --    写成 "A:h17,B:h17" 会被当成选项串 "h17,B:h17" 解析 -> Invalid size。
   -- vim.o.guifont = "CodeNewRoman Nerd Font,Microsoft YaHei UI:h17"
-  vim.o.guifont = "FiraCode Nerd Font Mono,Microsoft YaHei UI:h17"
+  vim.o.guifont = "CodeNewRoman Nerd Font Mono,Microsoft YaHei UI:h17"
 end
 
 -- ============================================================
