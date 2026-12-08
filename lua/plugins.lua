@@ -154,9 +154,12 @@ return {
     -- 都在 setup() 里注册 autocmd，走 VeryLazy 会赶不上 `nvim .` 那一刻。
     lazy = false,
     keys = {
-      -- 不和 yazi.nvim 抢键：那边是 <leader>e / <leader>E，这边用 fe / fr
+      -- 全局开关：任意窗口的普通模式下都能按，再按一次关掉。
+      -- snacks 的 picker 对同一 source 是 toggle 语义（picker/init.lua:77-81：
+      -- 已经开着就 close 掉），所以这里不需要自己判断状态。
+      -- 不和 yazi.nvim 抢键：那边是 <leader>e / <leader>E。
+      { "<leader>fd", function() Snacks.explorer() end, desc = "Explorer: toggle any window" },
       { "<leader>fe", function() Snacks.explorer() end, desc = "Explorer (cwd)" },
-      { "<leader>fr", function() Snacks.explorer.reveal() end, desc = "Explorer: reveal current file" },
 
       -- 原来 telescope 那四个入口，换成 snacks.picker 的同名 source
       { "<leader>ff", function() Snacks.picker.files() end, desc = "Find files" },

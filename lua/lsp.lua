@@ -47,12 +47,9 @@ vim.api.nvim_create_autocmd("LspAttach", {
     map("n", "gr", vim.lsp.buf.references, "Show references")
     map("n", "K", vim.lsp.buf.hover, "Hover documentation")
     map("n", "<F5>", vim.lsp.buf.rename, "Rename symbol")
-    map("n", "<leader>f", function()
-      vim.lsp.buf.format({ async = true })
-    end, "Format buffer")
-    map("x", "<leader>f", function()
-      vim.lsp.buf.format({ async = true })
-    end, "Format selection")
+    -- <leader>f 已删除：不做格式化。
+    -- 顺带说明：<leader>f 作为前缀仍然存在（<leader>ff/fg/fb/fh/fd/fe），
+    -- 但它本身不再绑任何动作，所以不会再有"等 1 秒才格式化"的问题。
     map("n", "<leader>a", vim.lsp.buf.code_action, "Code action")
     map("x", "<leader>a", function()
       vim.lsp.buf.code_action(vim.fn.visualmode())
