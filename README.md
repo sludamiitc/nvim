@@ -18,8 +18,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/check.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/setup.ps1
 ```
 
-`setup.ps1` 是幂等的，跑第二遍只会报告 OK。它用 winget 装 git / neovim / ripgrep / fd / neovide，然后跑 `:Lazy! sync` 和 `bootstrap/smoke.lua`。
+`setup.ps1` 是幂等的，跑第二遍只会报告 OK。分工是：
+
+- **编辑器本体**走 winget（或官方安装包）：git、neovim、neovide
+- **工具链**走 MSYS2 UCRT64（`C:\msys64\ucrt64\bin`）：gcc、clangd、ripgrep、fd、cmake
+- 最后跑 `:Lazy! sync` 和 `bootstrap/smoke.lua`
+
 字体不在打包范围内——脚本只会报告有没有，不会替你装。
+
+MSYS2 怎么装、PATH 只加 `ucrt64\bin` 为什么不能加 `usr\bin`、Neovide 怎么装和它为什么需要 PATH 里有 nvim，
+全写在 [AGENTS.md](./AGENTS.md) 第 3 节末尾，照抄命令即可。
 
 > 机器上可能只有 Windows PowerShell 5.1，没有 `pwsh`（PowerShell 7）。上面的命令用的是 `powershell.exe`，别写成 `pwsh`。
 
@@ -54,11 +62,11 @@ lazy-lock.json        -- 插件版本锁，必须提交
 |---|---|---|
 | Neovim >= 0.11 | 是 | 配置里用了 `vim.lsp.config` / `vim.lsp.enable` |
 | git | 是 | lazy.nvim 拉插件 |
-| ripgrep (`rg`) | 是 | 全局搜索（`<leader>fg`） |
-| fd | 是 | 文件搜索、文件树的实时过滤 |
-| C 编译器 | 是 | tree-sitter 编译 parser |
+| ripgrep (`rg`) | 是 | 全局搜索（`<leader>fg`），来自 MSYS2 |
+| fd | 是 | 文件搜索、文件树的实时过滤，来自 MSYS2 |
+| C 编译器 | 是 | tree-sitter 编译 parser，来自 MSYS2 |
 | FiraCode Nerd Font | Neovide 需要 | `guifont`，见 `lua/options.lua:70`；**自行安装，不随包分发** |
-| clangd | 可选 | C/C++ 语义高亮 |
+| clangd | 可选 | C/C++ 语义高亮，来自 MSYS2 |
 | OmniSharp / netcoredbg | 可选 | C# 补全与调试，路径写死在配置里，见 AGENTS.md |
 
 ## 常用键位

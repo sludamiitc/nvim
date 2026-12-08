@@ -181,7 +181,28 @@ return {
             layout = { preset = "sidebar", preview = true },
             -- 默认 fuzzy = false，输入框是精确子串匹配；改 true 后能 "tsc" 命中
             -- typescript。代价是 match 变噪声，但也因此支持 <Tab> 多选的过滤语义。
-            matcher = { fuzzy = true },
+            matcher = { fuzzy = true, keep_parents = true },
+
+            -- 打字默认会重跑一次 fd：source/explorer.lua 的 setup() 里装了个
+            -- filter.transform，只要 filter 从「空」变「非空」就 return true，
+            -- 等于强制 refresh，finder 重跑 -> M.search() -> 从 cwd 递归整棵子树。
+            -- 想只过滤「当前已经列出来的这一层」，就得掐掉那个 transform。
+            -- 直接在下面写 filter.transform 没用：setup() 是
+            --   Snacks.config.merge(opts, { filter = { transform = ... } })
+            -- 第二个参数优先，会把我们写的覆盖掉。所以这里替换整个 config 函数。
+            config = function(src_opts)
+              local src = require("snacks.picker.source.explorer")
+              local resolved = src.setup(src_opts)
+              resolved.filter = vim.tbl_deep_extend("force", resolved.filter or {}, {
+                -- 只有 filter.search 非空（也就是显式用 live search）时才允许重跑 finder。
+                -- 普通打字写的是 filter.pattern，这里返回 false，finder 不动，
+                -- 交给 matcher 在已加载的列表上过滤。
+                transform = function(_, filter)
+                  return filter.search ~= ""
+                end,
+              })
+              return resolved
+            end,
           },
         },
       },

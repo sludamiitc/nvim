@@ -37,16 +37,118 @@ powershell -NoProfile -ExecutionPolicy Bypass -File bootstrap/setup.ps1
 |---|---|---|---|---|---|
 | Neovim ≥ 0.11 | 是 | 配置用了 `vim.lsp.config` / `vim.lsp.enable` | `winget install Neovim.Neovim -e` | `nvim --version` | 启动报 `attempt to call field 'config'` |
 | git | 是 | lazy.nvim 拉插件 | `winget install Git.Git -e` | `git --version` | 首次启动卡在 clone |
-| ripgrep `rg` | 是 | `<leader>fg` 全局搜索 | `winget install BurntSushi.ripgrep.MSVC -e` | `rg --version` | grep picker 空结果；snacks 报 `No supported finder found` |
-| fd | 是 | 文件搜索 + 文件树实时过滤 | `winget install sharkdp.fd -e` | `fd --version` | 文件树能看不能搜；`:checkhealth snacks` 报 `'fd' … is required for searching` |
-| C 编译器 (`cc`/`gcc`/`clang`) | 是 | tree-sitter 编 parser | `winget install LLVM.LLVM -e`，或 MSYS2 `pacman -S mingw-w64-ucrt-x86_64-gcc` | `cc --version` | `:TSInstall` 失败，`parser c` 这项冒烟测试 FAIL |
+| ripgrep `rg` | 是 | `<leader>fg` 全局搜索 | MSYS2：`pacman -S mingw-w64-ucrt-x86_64-ripgrep` | `rg --version` | grep picker 空结果；snacks 报 `No supported finder found` |
+| fd | 是 | 文件搜索 + 文件树实时过滤 | MSYS2：`pacman -S mingw-w64-ucrt-x86_64-fd` | `fd --version` | 文件树能看不能搜；`:checkhealth snacks` 报 `'fd' … is required for searching` |
+| C 编译器 (`cc`/`gcc`/`clang`) | 是 | tree-sitter 编 parser | MSYS2：`pacman -S mingw-w64-ucrt-x86_64-gcc` | `cc --version` | `:TSInstall` 失败，`parser c` 这项冒烟测试 FAIL |
 | FiraCode Nerd Font | 可选（仅 Neovide） | `guifont`（`lua/options.lua:70`） | **自行安装，不在打包范围**；脚本只检测不安装 | 系统字体设置里能看到 FiraCode | 图标变方框，功能不受影响 |
-| Neovide | 可选 | GUI | `winget install Neovide.Neovide -e` | `neovide --version` | 只能用终端 nvim |
-| clangd | 可选 | C/C++ 语义高亮 | `setup.ps1 -WithClangd`，或 MSYS2 `mingw-w64-ucrt-x86_64-clang-tools-extra` | `clangd --version` | C/C++ 无高亮和跳转，不影响其他 |
+| Neovide | 可选 | GUI | `winget install Neovide.Neovide -e`；没有 winget 就下 [release](https://github.com/neovide/neovide/releases) 解压 | `neovide --version` | 只能用终端 nvim |
+| clangd | 可选 | C/C++ 语义高亮 | MSYS2：`pacman -S mingw-w64-ucrt-x86_64-clang-tools-extra` | `clangd --version` | C/C++ 无高亮和跳转，不影响其他 |
 
 Linux 对应：`apt install neovim ripgrep fd-find git build-essential`（Debian 系）／
 `dnf install neovim ripgrep fd git gcc`／`pacman -S neovim ripgrep fd git gcc`。
 Debian 的 fd 叫 `fdfind`，需要 `ln -s $(which fdfind) ~/.local/bin/fd`。
+
+关于 `winget` 本身：**它不一定能用**。Windows 11 自带 App Installer，但 `winget.exe` 是
+`%LOCALAPPDATA%\Microsoft\WindowsApps` 下的执行别名，agent 的 shell 常常没有这一段 PATH，
+于是 `winget` 报「无法识别」但装是装着的。先按这个顺序找：
+
+```powershell
+(Get-Command winget -ErrorAction SilentlyContinue).Source
+Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\winget.exe"   # 通常在这
+(Get-AppxPackage -Name Microsoft.DesktopAppInstaller).Version       # 有版本就说明装了
+```
+
+真没有（老系统 / LTSC）就去 https://aka.ms/getwinget 装 App Installer，或者直接下安装包，
+不要为了装个编辑器去折腾包管理器。
+
+### MSYS2：工具链的安装与 PATH 配置
+
+作者的每台机器都用 **MSYS2 UCRT64**：`gcc` / `clangd` / `rg` / `fd` / `cmake` 全部来自同一个
+pacman 源。不要和 winget 版混装——两套 `rg`、两套 `gcc` 同时在 PATH 里，
+`where rg` 出两条、构建脚本用错版本，是很难查的一类问题。
+
+**1) 装 MSYS2**（默认装到 `C:\msys64`）
+
+```powershell
+winget install --id MSYS2.MSYS2 -e --accept-package-agreements --accept-source-agreements
+# 没有 winget：https://www.msys2.org/ 下 msys2-x86_64-*.exe，装到 C:\msys64
+```
+
+**2) 首次更新**（新装的 pacman 数据库是空的，不先更新会报 `target not found`）
+
+```powershell
+C:\msys64\usr\bin\pacman.exe -Syu --noconfirm
+```
+
+如果它提示要关窗口，照做，然后重开终端再跑一次。
+
+**3) 装工具链**（一条命令，`--needed` 可以重复执行）
+
+```powershell
+C:\msys64\usr\bin\pacman.exe -S --needed --noconfirm `
+  mingw-w64-ucrt-x86_64-gcc `
+  mingw-w64-ucrt-x86_64-clang-tools-extra `
+  mingw-w64-ucrt-x86_64-ripgrep `
+  mingw-w64-ucrt-x86_64-fd `
+  mingw-w64-ucrt-x86_64-cmake `
+  mingw-w64-ucrt-x86_64-ninja `
+  mingw-w64-ucrt-x86_64-pkgconf
+```
+
+| 包 | 给谁用 |
+|---|---|
+| `-gcc` | tree-sitter 编 parser 用的 `cc` / `gcc` |
+| `-clang-tools-extra` | `clangd`，C/C++ 语义高亮 |
+| `-ripgrep` | `<leader>fg` 全局搜索 |
+| `-fd` | 文件树实时过滤 |
+| `-cmake` / `-ninja` / `-pkgconf` | 顺带装，编 C++ 项目常用 |
+
+**4) 配 PATH —— 只加 `ucrt64\bin`，绝不要加 `usr\bin`**
+
+```powershell
+$ucrt = 'C:\msys64\ucrt64\bin'
+$p = [Environment]::GetEnvironmentVariable('Path', 'User')
+if ($p -notlike "*$ucrt*") {
+  [Environment]::SetEnvironmentVariable('Path', ($p.TrimEnd(';') + ';' + $ucrt), 'User')
+}
+```
+
+这条规则不是洁癖。`C:\msys64\usr\bin` 里有 `find.exe`、`sort.exe`、`bash.exe`、`link.exe`：
+
+- 放进去之后 `find` / `sort` 会变成 MSYS 版，Windows 自带的那两个被盖掉，各种脚本行为全变；
+- 更要命的是 `link.exe`：MSVC 的链接器叫 `link.exe`，被 coreutils 的 `link` 顶掉之后，
+  CMake 生成的工程会以极其莫名其妙的方式链接失败。
+
+`ucrt64\bin` 里只有工具链本体，没有这些冲突项。
+
+**5) 生效与验证**
+
+`SetEnvironmentVariable` 只对**新开的进程**生效，所以必须重开终端（和 Neovide）。
+
+```powershell
+where.exe rg       # 期望只有一条：C:\msys64\ucrt64\bin\rg.exe
+gcc --version
+fd --version
+clangd --version
+cmake --version
+```
+
+`where.exe` 要是出两条（一条 winget 装的），PATH 里靠前的那条赢；作者的机器上只保留 MSYS2 这份。
+
+**6) Neovide**
+
+```powershell
+winget install --id Neovide.Neovide -e --accept-package-agreements --accept-source-agreements
+# 没有 winget：https://github.com/neovide/neovide/releases 下 neovide.exe 解压即可，免安装
+```
+
+- Neovide 只是 GUI 外壳，**自己不带编辑器**：它去 PATH 里找 `nvim` 然后 spawn 出来。
+  所以 neovim 必须先装好、且在 PATH 里。装完 `where.exe nvim` 能查到才算数。
+- 配置就是同一份 `%LOCALAPPDATA%\nvim`，不用给 Neovide 单独配路径。
+- `lua/options.lua` 里 `if vim.g.neovide then ... end` 那一段（字体、动画、光标尾迹）
+  只在 Neovide 下生效，终端里跑 nvim 不会走它。
+- 启动：`neovide`，或 `neovide <file>`。
+- Nerd Font 不随包分发，缺了只是图标变方框，见上一节表格最后一行。
 
 ## 4. 硬编码路径：新机器上必须处理
 
