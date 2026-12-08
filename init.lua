@@ -1,3 +1,4 @@
+print("Hello, Sailor!")
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 

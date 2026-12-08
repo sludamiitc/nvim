@@ -32,3 +32,6 @@ cmp.setup({
     { name = "path" },
   }),
 })
+
+-- C/C++ 不弹补全菜单（clangd 只保留语义高亮）
+cmp.setup.filetype({ "c", "cpp" }, { enabled = false })

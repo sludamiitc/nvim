@@ -1,0 +1,11 @@
+# 机器本地的东西，不进仓库
+*.bak
+nvim.log
+*.log
+
+# 根目录下的调试探针（不参与启动，别打包）
+/check-autoread.lua
+/check-cursor.lua
+
+# 每台机器自己的覆盖项（见 AGENTS.md：可选的 lua/local.lua）
+/lua/local.lua
